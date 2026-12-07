@@ -14,12 +14,22 @@ function Catalogue() {
     const [ingredientsFiltres, setIngredientsFiltres] = useState<Ingredient[]>([]);
 
     useEffect(() => {
-    fetch(`${BACKEND}/_all_docs?include_docs=true`)
+      fetch(`${BACKEND}/_find`, {
+        method: 'POST',
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          selector: { "_id": { "$gt": null } ,
+          type: {"$in": ["produit","ingredient"]}},
+          fields: ["_id","type", "nom","score","marque", "id" ],
+          sort : [{"_id": "desc"}],
+          limit: 24
+        })
+    })
+   
       .then(x => x.json())
       .then(data => {
         // Les identifiants CouchDB sont triés comme des chaînes : on retrie par numéro.
-        const docs = (data.rows as { doc: Produit | Ingredient }[])
-          .map(row => row.doc)
+        const docs = (data.docs as ( Produit | Ingredient)[])
           .sort((a, b) => a.id - b.id)
         const tousProduits = docs.filter((doc): doc is Produit => doc.type === 'produit')
         setProduits(tousProduits)

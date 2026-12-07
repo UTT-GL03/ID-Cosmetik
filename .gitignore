@@ -2,3 +2,5 @@
 *.xlsx
 /sample_data.json
 .env
+frontend/sample_data.json
+frontend/public/sample_data.json
