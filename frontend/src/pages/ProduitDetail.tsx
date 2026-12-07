@@ -3,7 +3,7 @@ import CompositionList from '../components/organisms/CompositionList'
 import FicheTemplate from '../components/templates/FicheTemplate'
 import type { Ingredient, Produit } from '../types'
 import { useEffect, useState } from 'react'
-import BACKEND from '../assets/backend'
+import {BACKEND} from '../../../backend/utils'
 
 function ProduitDetail() {
   const { id } = useParams()

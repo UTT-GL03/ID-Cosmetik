@@ -2,7 +2,8 @@ import { useEffect, useState } from 'react'
 import SearchBar from '../components/molecules/SearchBar'
 import CatalogueGrid from '../components/organisms/CatalogueGrid'
 import type { Ingredient, Produit } from '../types'
-import BACKEND from '../assets/backend'
+import {BACKEND, LIMIT} from '../../../backend/utils'
+import { useParams } from 'react-router-dom'
 
 
 function Catalogue() {
@@ -12,23 +13,27 @@ function Catalogue() {
     const [type, setType] = useState<'Produit' | 'Ingrédient'>('Produit');
     const [produitsFiltres, setProduitsFiltres] = useState<Produit[]>([]);
     const [ingredientsFiltres, setIngredientsFiltres] = useState<Ingredient[]>([]);
+    const [nextBookmark, setNextBookmark] = useState();
+    const [requestedBookmark, setRequestedBookmark] = useState();
+    const { section } = useParams();
 
-    useEffect(() => {
+    const fetchElements = (previousElements: string | any[]) => {
+      const resetBookmark = previousElements.length === 0;
       fetch(`${BACKEND}/_find`, {
         method: 'POST',
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          selector: { "_id": { "$gt": null } ,
+          selector: { 
+            ...(section && {section}), "_id": { "$gt": null } ,
           type: {"$in": ["produit","ingredient"]}},
           fields: ["_id","type", "nom","score","marque", "id" ],
           sort : [{"_id": "desc"}],
-          limit: 24
+          bookmark: resetBookmark ? null : requestedBookmark,
+          limit: LIMIT
         })
-    })
-   
+      })
       .then(x => x.json())
       .then(data => {
-        // Les identifiants CouchDB sont triés comme des chaînes : on retrie par numéro.
         const docs = (data.docs as ( Produit | Ingredient)[])
           .sort((a, b) => a.id - b.id)
         const tousProduits = docs.filter((doc): doc is Produit => doc.type === 'produit')
@@ -37,8 +42,18 @@ function Catalogue() {
         setProduitsFiltres(tousProduits)
         setType('Produit')
         setSearch('')
+        setNextBookmark(data.bookmark)
       })
-    }, [])
+      
+    }
+
+    useEffect(() => {
+      fetchElements(produits)
+    }, [requestedBookmark])
+
+    useEffect(() => {
+      fetchElements([])
+    }, [section])
 
     const handleSearchSubmit = () => {
       const key = search.toLowerCase()
@@ -49,6 +64,8 @@ function Catalogue() {
   return (
     <>
       <SearchBar type={type} search={search} onSubmit={handleSearchSubmit} setType={setType} setSearch={setSearch} />
+      <span className="tag"> {section} </span>
+      <button type="submit" onClick={ () => setRequestedBookmark(nextBookmark) }>SUIVANT</button>
       <CatalogueGrid
         produits={produitsFiltres}
         ingredients={ingredientsFiltres}

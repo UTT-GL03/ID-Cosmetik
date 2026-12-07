@@ -3,7 +3,7 @@ import ImpactsIngredient from '../components/organisms/ImpactsIngredient'
 import FicheTemplate from '../components/templates/FicheTemplate'
 import type { Ingredient } from '../types'
 import { useEffect, useState } from 'react'
-import BACKEND from '../assets/backend'
+import {BACKEND} from '../../../backend/utils'
 
 function IngredientDetail() {
   const { id } = useParams()

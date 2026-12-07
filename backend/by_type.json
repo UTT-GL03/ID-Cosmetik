@@ -1,0 +1,10 @@
+{
+  "index": {
+    "fields": [
+      {"_id": "desc"},
+      {"type": "asc"}
+    ]
+  },
+  "name": "by_type",
+  "type": "json"
+}

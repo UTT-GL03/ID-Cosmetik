@@ -1,5 +1,4 @@
 services:
-
   static_hosting:
     image: nginx
     volumes:
@@ -22,7 +21,7 @@ services:
 
   accessible_backend:
     image: curlimages/curl
-    entrypoint: ["/bin/sh","-c"]
+    entrypoint: ["/bin/sh", "-c"]
     command:
       - |
         alias put="curl -X PUT -u '${COUCHDB_USER}:${COUCHDB_PASSWORD}'"
@@ -33,3 +32,15 @@ services:
     depends_on:
       backend:
         condition: service_healthy
+
+  index:
+    image: curlimages/curl
+    entrypoint: ["/bin/sh", "-c"]
+    volumes:
+      - ./backend/by_type.json:/by_type.json
+    command:
+      - |
+        curl -X POST http://backend:5984/idcosmetik/_index -H "Content-Type: application/json" -d @/by_type.json -u '${COUCHDB_USER}:${COUCHDB_PASSWORD}'
+    depends_on:
+      accessible_backend:
+        condition: service_completed_successfully
