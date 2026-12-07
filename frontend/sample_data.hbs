@@ -1,7 +1,9 @@
 {
-  "produits": [
+  "docs": [
     {{#repeat 2000}}
     {
+      "_id": "produit-{{add @index 1}}",
+      "type": "produit",
       "id": {{add @index 1}},
       "nom": "{{lorem min=1 max=3}}",
       "marque": "{{company}}",
@@ -13,11 +15,11 @@
         {{/repeat}}
       ]
     }
-    {{/repeat}}
-  ],
-  "ingredients": [
+    {{/repeat}},
     {{#repeat 3000}}
     {
+      "_id": "ingredient-{{add @index 1}}",
+      "type": "ingredient",
       "id": {{add @index 1}},
       "nom": "{{lorem min=1 max=3}}",
       "score": {{int 0 10}},
@@ -27,11 +29,11 @@
         "environnement": "{{lorem min=10 max=25}}"
       }
     }
-    {{/repeat}}
-  ],
-  "account": [
+    {{/repeat}},
     {{#repeat min=1 max=5}}
     {
+      "_id": "account-{{add @index 1}}",
+      "type": "account",
       "id": {{add @index 1}},
       "name": "{{firstName}} {{lastName}}",
       "email": "{{email}}",
@@ -43,11 +45,11 @@
         {{/repeat}}
       ]
     }
-    {{/repeat}}
-  ],
-  "proof-donation": [
+    {{/repeat}},
     {{#repeat min=1 max=5}}
     {
+      "_id": "proof-donation-{{add @index 1}}",
+      "type": "proof-donation",
       "id": {{add @index 1}},
       "title": "{{lorem min=1 max=3}}",
       "amount": {{int 1 1000}},

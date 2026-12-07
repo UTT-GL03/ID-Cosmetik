@@ -3,19 +3,19 @@ import ImpactsIngredient from '../components/organisms/ImpactsIngredient'
 import FicheTemplate from '../components/templates/FicheTemplate'
 import type { Ingredient } from '../types'
 import { useEffect, useState } from 'react'
+import BACKEND from '../assets/backend'
 
 function IngredientDetail() {
   const { id } = useParams()
   const [ingredient, setIngredient] = useState<Ingredient | null>(null)
 
     useEffect(() => {
-    fetch('/sample_data.json')
+    fetch(`${BACKEND}/ingredient-${id}`)
       .then(x => x.json())
       .then(data => {
-        const foundIngredient = data.ingredients.find((i: Ingredient) => i.id === Number(id))
-        setIngredient(foundIngredient as Ingredient)
+        setIngredient(data.error ? null : data as Ingredient)
       })
-    }, [])
+    }, [id])
 
   if (!ingredient) return <h2>Ingrédient introuvable</h2>
   return (

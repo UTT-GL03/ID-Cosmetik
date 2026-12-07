@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import SearchBar from '../components/molecules/SearchBar'
 import CatalogueGrid from '../components/organisms/CatalogueGrid'
 import type { Ingredient, Produit } from '../types'
+import BACKEND from '../assets/backend'
 
 
 function Catalogue() {
@@ -13,12 +14,17 @@ function Catalogue() {
     const [ingredientsFiltres, setIngredientsFiltres] = useState<Ingredient[]>([]);
 
     useEffect(() => {
-    fetch('/sample_data.json')
+    fetch(`${BACKEND}/_all_docs?include_docs=true`)
       .then(x => x.json())
       .then(data => {
-        setProduits(data.produits as Produit[])
-        setIngredients(data.ingredients as Ingredient[])
-        setProduitsFiltres(data.produits as Produit[])
+        // Les identifiants CouchDB sont triés comme des chaînes : on retrie par numéro.
+        const docs = (data.rows as { doc: Produit | Ingredient }[])
+          .map(row => row.doc)
+          .sort((a, b) => a.id - b.id)
+        const tousProduits = docs.filter((doc): doc is Produit => doc.type === 'produit')
+        setProduits(tousProduits)
+        setIngredients(docs.filter((doc): doc is Ingredient => doc.type === 'ingredient'))
+        setProduitsFiltres(tousProduits)
         setType('Produit')
         setSearch('')
       })

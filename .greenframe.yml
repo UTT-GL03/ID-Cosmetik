@@ -1,0 +1,12 @@
+baseURL: http://localhost
+projectName: ID-Cosmetik
+scenarios:
+  - name: Consulter le catalogue
+    path: ./scenarios/consult_catalogue.js
+  - name: Consulter une fiche produit
+    path: ./scenarios/consult_product.js
+  - name: Consulter une fiche ingrédient
+    path: ./scenarios/consult_ingredient.js
+containers:
+  - id-cosmetik-static_hosting-1
+  - id-cosmetik-backend-1

@@ -1,3 +1,4 @@
 /*.html
 *.xlsx
-frontend/public/sample_data.json
+/sample_data.json
+.env

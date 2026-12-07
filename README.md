@@ -192,3 +192,104 @@ Produites désormais de manière automatique lors de l'intégration continue, le
 | 3. Retourner au catalogue | ~~88 A 🟦~~<br>34 E 🟥 | ~~1,24~~<br>2,32 | ~~203~~<br>18 025 | ~~3~~<br>1 | ~~105~~<br>2 797 |
 
 __Tab.7__: Effet du passage à l'échelle sur l'impact du scénario « Consulter une fiche produit » dans le prototype v1.0.1. Première ligne de chaque cellule : avant (20 produits) ; seconde ligne : après (2 000 produits).
+
+### Mesure de la consommation énergétique liée à la consultation
+
+Le logiciel GreenFrame est capable d'estimer, pour les différents composants de l'architecture, la consommation énergétique :
+
+- du CPU (à partir du temps de calcul),
+- de la mémoire vive (à partir de la taille des données mémorisées),
+- du disque (à partir de la taille des données lues et écrites),
+- du réseau (à partir de la taille des données reçues et envoyées),
+- pour le navigateur uniquement, de l'écran (à partir du temps d'exécution du scénario).
+
+Nous avons écrit un scénario minimal pour chaque type de page (`scenarios/consult_catalogue.js`, `scenarios/consult_product.js` et `scenarios/consult_ingredient.js`) : ouvrir la page, attendre, faire défiler jusqu'en bas puis attendre de nouveau. Les mesures ci-dessous ont été réalisées localement sur le prototype v1.0.1 (données statiques, 2 000 produits et 3 000 ingrédients).
+
+| (a)         | cpu (Wh) | mem (Wh) | disk (Wh) | network (Wh) | screen (Wh) | total (Wh) |
+|-------------|----------|----------|-----------|--------------|-------------|------------|
+| Navigateur  | 0,024    | 0,00069  | 0,0       | 0,020        | <mark>0,18</mark> | 0,23 |
+| Serveur Web | 0,000011 | 0,000032 | 0,0       | <mark>0,018</mark> | 0,0   | 0,018      |
+
+| (b)         | cpu (Wh) | mem (Wh) | disk (Wh) | network (Wh) | screen (Wh) | total (Wh) |
+|-------------|----------|----------|-----------|--------------|-------------|------------|
+| Navigateur  | 0,00060  | 0,000055 | 0,0       | <mark>0,023</mark> | <mark>0,068</mark> | 0,091 |
+| Serveur Web | 0,000014 | 0,000012 | 0,0       | <mark>0,018</mark> | 0,0   | 0,018      |
+
+| (c)         | cpu (Wh) | mem (Wh) | disk (Wh) | network (Wh) | screen (Wh) | total (Wh) |
+|-------------|----------|----------|-----------|--------------|-------------|------------|
+| Navigateur  | 0,00054  | 0,000055 | 0,0       | <mark>0,022</mark> | <mark>0,068</mark> | 0,091 |
+| Serveur Web | 0,000011 | 0,000012 | 0,0       | <mark>0,018</mark> | 0,0   | 0,018      |
+
+__Tab.8__: Estimation de la consommation énergétique de la consultation du catalogue (a), d'une fiche produit (b) et d'une fiche ingrédient (c), dans le prototype v1.0.1.
+
+Les fiches produit et ingrédient ont une consommation quasiment identique (cf. Tab.8b et c) : l'une comme l'autre téléchargent la totalité de l'échantillon (3,4 Mo envoyés par le serveur Web) pour n'en afficher qu'un seul élément. Le réseau (client et serveur) représente alors environ un tiers de la consommation, le reste étant presque entièrement dû à l'écran.
+
+Pour le catalogue (cf. Tab.8a), la quantité de données transférées est la même, mais l'affichage des 2 000 cartes a deux effets :
+
+- le temps de calcul du navigateur est multiplié par 40 (1,9 s contre 0,05 s) pour construire et afficher le DOM (18 000 éléments, cf. Tab.7) ;
+- surtout, le défilement jusqu'en bas de la page allonge la durée du scénario (48 s contre 18 s), et donc le temps d'éclairage de l'écran, qui devient de loin le premier poste de consommation (0,18 Wh sur 0,25 Wh).
+
+Autrement dit, l'affichage en lui-même de nombreuses données reste secondaire par rapport à leur transmission sur le réseau et, surtout, au temps passé devant l'écran qu'il induit.
+
+### Effet de l'introduction d'une base de données
+
+Afin de réduire l'impact énergétique du réseau, nous stockons désormais les données de l'application (`v2.0.0`) dans une base de données (*CouchDB*).
+Chaque produit, ingrédient, compte et preuve de don est un document dont l'identifiant indique le type (par exemple `produit-1` ou `ingredient-42`). Le frontend interroge directement l'API HTTP de CouchDB :
+
+- le catalogue charge tous les documents (`GET /idcosmetik/_all_docs?include_docs=true`), comme le faisait la v1 avec le fichier statique ;
+- une fiche ingrédient charge un seul document (`GET /idcosmetik/ingredient-{id}`) ;
+- une fiche produit charge le produit (`GET /idcosmetik/produit-{id}`), puis uniquement les ingrédients qui le composent (`POST /idcosmetik/_all_docs?include_docs=true` avec la liste de leurs identifiants dans `keys`).
+
+La base est créée, configurée (CORS, accès en lecture public) et démarrée automatiquement par `docker compose`. L'échantillon est généré puis envoyé à la base une fois celle-ci prête :
+
+```sh
+npx --yes dummy-json frontend/sample_data.hbs > sample_data.json
+docker compose up --detach
+curl -X POST http://localhost:5984/idcosmetik/_bulk_docs -H "Content-Type: application/json" -d @sample_data.json
+```
+
+(Les variables `COUCHDB_USER` et `COUCHDB_PASSWORD` doivent être définies, par exemple dans un fichier `.env` non versionné.)
+
+|                 | cpu (s) | screen (s) | mem (B) | disk (B) | network (B) |
+|-----------------|---------|------------|---------|----------|-------------|
+| Navigateur      | <del>0,0476</del><br/><ins>0,0275</ins> | 17,1 | <del>1,46e+8</del><br/><ins>1,29e+8</ins> | 0,00 | <del>4,44e+6</del><br/><ins>4,60e+5</ins> |
+| Serveur Web     | <del>0,000798</del><br/><ins>0,000200</ins> | 0,00 | 2,61e+7 | 0,00 | <del>3,43e+6</del><br/><ins>3,93e+5</ins> |
+| Base de données | <del>0</del><br/><ins>0,0180</ins> | 0,00 | <del>0</del><br/><ins>1,70e+8</ins> | 0,00 | <del>0</del><br/><ins>8,65e+3</ins> |
+
+__Tab.9__: Effet sur l'utilisation des ressources de l'introduction d'une base de données dans l'application, lors de la consultation d'une fiche produit.
+
+Pour la consultation d'une fiche produit (cf. Tab.9), cette évolution se traduit par :
+
+- une réduction de 90 % de la quantité de données chargées par le client (il ne reste quasiment que le code de l'application : 390 ko, servis par le serveur Web) ;
+- une réduction de 42 % du temps de calcul du client et de 12 % de sa mémoire vive ;
+- une utilisation négligeable des ressources de la base de données, à l'exception de la mémoire vive (6,5 fois celle du serveur Web).
+
+| (a)             | cpu (Wh) | mem (Wh) | disk (Wh) | network (Wh) | screen (Wh) | total (Wh) |
+|-----------------|----------|----------|-----------|--------------|-------------|------------|
+| Navigateur      | <del>0,024</del><br/>0,028 | <del>0,00069</del><br/>0,00025 | 0,0 | <del>0,020</del><br/>0,028 | <mark>0,19</mark> | <del>0,23</del><br/>0,24 |
+| Serveur Web     | <del>0,000011</del><br/>0,0000031 | 0,000037 | 0,0 | <del><mark>0,018</mark></del><br/>0,0020 | 0,0 | <del>0,018</del><br/>0,0021 |
+| Base de données | <del>0</del><br/>0,0031 | <del>0</del><br/>0,00024 | 0,0 | <del>0</del><br/><mark>0,020</mark> | 0,0 | <del>0</del><br/>0,024 |
+
+| (b)             | cpu (Wh) | mem (Wh) | disk (Wh) | network (Wh) | screen (Wh) | total (Wh) |
+|-----------------|----------|----------|-----------|--------------|-------------|------------|
+| Navigateur      | <del>0,00060</del><br/>0,00034 | 0,000048 | 0,0 | <del><mark>0,023</mark></del><br/>0,0024 | <mark>0,067</mark> | <del>0,091</del><br/>0,069 |
+| Serveur Web     | <del>0,000014</del><br/>0,0000035 | 0,000014 | 0,0 | <del><mark>0,018</mark></del><br/>0,0020 | 0,0 | <del>0,018</del><br/>0,0020 |
+| Base de données | <del>0</del><br/>0,00032 | <del>0</del><br/>0,000089 | 0,0 | <del>0</del><br/>0,000044 | 0,0 | <del>0</del><br/>0,00045 |
+
+| (c)             | cpu (Wh) | mem (Wh) | disk (Wh) | network (Wh) | screen (Wh) | total (Wh) |
+|-----------------|----------|----------|-----------|--------------|-------------|------------|
+| Navigateur      | <del>0,00054</del><br/>0,00022 | 0,000047 | 0,0 | <del><mark>0,022</mark></del><br/>0,0023 | <mark>0,067</mark> | <del>0,091</del><br/>0,070 |
+| Serveur Web     | <del>0,000011</del><br/>0,0000026 | 0,000014 | 0,0 | <del><mark>0,018</mark></del><br/>0,0020 | 0,0 | <del>0,018</del><br/>0,0020 |
+| Base de données | <del>0</del><br/>0,00027 | <del>0</del><br/>0,000087 | 0,0 | <del>0</del><br/>0,000011 | 0,0 | <del>0</del><br/>0,00037 |
+
+__Tab.10__: Effet sur la consommation énergétique de l'introduction d'une base de données dans l'application, lors de la consultation du catalogue (a), d'une fiche produit (b) et d'une fiche ingrédient (c).
+
+Pour les fiches produit et ingrédient (cf. Tab.10b et c), la consommation totale estimée baisse d'un tiers (de 0,109 Wh à 0,072 Wh). Elle est désormais quasiment minimale, puisque l'écran en représente à lui seul 93 %.
+
+Pour le catalogue (cf. Tab.10a), en revanche, l'introduction de la base de données n'apporte aucun gain. La consommation réseau du serveur Web est simplement remplacée par celle de la base de données, et la consommation totale augmente même légèrement (de 0,246 Wh à 0,269 Wh). Nos hypothèses :
+
+- la réponse de `_all_docs` est plus lourde que le fichier statique, car chaque document y est enveloppé (`id`, `key`, `value.rev`) et porte son `_rev` : le client reçoit 5,4 Mo au lieu de 3,9 Mo ;
+- le client doit ensuite trier et filtrer les 5 000 documents, ce qui augmente son temps de calcul (2,24 s au lieu de 1,93 s) ;
+- les 3 000 ingrédients sont chargés uniquement pour permettre une éventuelle recherche par ingrédient.
+
+Pour réduire cette consommation, nous devons maintenant faire filtrer les données par le serveur, afin que la page catalogue ne charge que les données qu'elle affiche réellement.
