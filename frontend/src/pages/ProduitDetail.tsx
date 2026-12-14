@@ -8,11 +8,11 @@ import {BACKEND} from '../../../backend/utils'
 function ProduitDetail() {
   const { id } = useParams()
 
-    const [produit, setProduit] = useState<Produit | null>(null)
+  // undefined = en cours de chargement MAIS null = introuvable
+    const [produit, setProduit] = useState<Produit | null>()
     const [linkedIngredients, setLinkedIngredients] = useState<Ingredient[]>([])
 
       useEffect(() => {
-      // Un seul document pour le produit...
       fetch(`${BACKEND}/produit-${id}`)
         .then(x => x.json())
         .then(data => {
@@ -23,7 +23,6 @@ function ProduitDetail() {
           }
           const foundProduit = data as Produit
           setProduit(foundProduit)
-          // ... puis uniquement les ingrédients qui le composent.
           return fetch(`${BACKEND}/_all_docs?include_docs=true`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
@@ -40,6 +39,7 @@ function ProduitDetail() {
         })
       }, [id])
 
+  if (produit === undefined) return null
   if (!produit) return <h2>Produit introuvable</h2>
   return (
     <FicheTemplate titre={produit.nom} score={produit.score} marque={produit.marque} description={produit.description}>

@@ -7,7 +7,8 @@ import {BACKEND} from '../../../backend/utils'
 
 function IngredientDetail() {
   const { id } = useParams()
-  const [ingredient, setIngredient] = useState<Ingredient | null>(null)
+  // undefined = en cours de chargement MAIS null = introuvable
+  const [ingredient, setIngredient] = useState<Ingredient | null>()
 
     useEffect(() => {
     fetch(`${BACKEND}/ingredient-${id}`)
@@ -17,6 +18,7 @@ function IngredientDetail() {
       })
     }, [id])
 
+  if (ingredient === undefined) return null
   if (!ingredient) return <h2>Ingrédient introuvable</h2>
   return (
     <FicheTemplate

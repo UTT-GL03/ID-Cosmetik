@@ -15,6 +15,7 @@ function Catalogue() {
     const [ingredientsFiltres, setIngredientsFiltres] = useState<Ingredient[]>([]);
     const [nextBookmark, setNextBookmark] = useState();
     const [requestedBookmark, setRequestedBookmark] = useState();
+    const [dernierePage, setDernierePage] = useState(false);
     const { section } = useParams();
 
     const fetchElements = (previousElements: string | any[]) => {
@@ -40,11 +41,12 @@ function Catalogue() {
         setProduits(tousProduits)
         setIngredients(docs.filter((doc): doc is Ingredient => doc.type === 'ingredient'))
         setProduitsFiltres(tousProduits)
+        setIngredientsFiltres([])
         setType('Produit')
         setSearch('')
         setNextBookmark(data.bookmark)
+        setDernierePage(data.docs.length < LIMIT)
       })
-      
     }
 
     useEffect(() => {
@@ -56,16 +58,39 @@ function Catalogue() {
     }, [section])
 
     const handleSearchSubmit = () => {
-      const key = search.toLowerCase()
-      setProduitsFiltres(type === 'Produit' ? produits.filter(produit => produit.nom.toLowerCase().includes(key)) : [])
-      setIngredientsFiltres(type === 'Ingrédient' ? ingredients.filter(ingredient => ingredient.nom.toLowerCase().includes(key)) : [])
+      const key = search.trim()
+
+      // Recherche vide : on réaffiche la page courante du catalogue
+      if (key === '') {
+        setProduitsFiltres(type === 'Produit' ? produits : [])
+        setIngredientsFiltres(type === 'Ingrédient' ? ingredients : [])
+        return
+      }
+
+      const docType = type === 'Produit' ? 'produit' : 'ingredient'
+      fetch(`${BACKEND}/_find`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          selector: { type: docType, nom: { $gte: key, $lt: key + '\ufff0' } },
+          fields: ['id', 'nom', 'score', 'marque'],
+          sort: [{ type: 'asc' }, { nom: 'asc' }],
+          limit: LIMIT
+        })
+      })
+        .then(x => x.json())
+        .then(data => {
+          const docs = data.docs ?? []
+          setProduitsFiltres(docType === 'produit' ? docs as Produit[] : [])
+          setIngredientsFiltres(docType === 'ingredient' ? docs as Ingredient[] : [])
+        })
     }
 
   return (
     <>
       <SearchBar type={type} search={search} onSubmit={handleSearchSubmit} setType={setType} setSearch={setSearch} />
       <span className="tag"> {section} </span>
-      <button type="submit" onClick={ () => setRequestedBookmark(nextBookmark) }>SUIVANT</button>
+      {!dernierePage && <button type="button" onClick={ () => setRequestedBookmark(nextBookmark) }>SUIVANT</button>}
       <CatalogueGrid
         produits={produitsFiltres}
         ingredients={ingredientsFiltres}

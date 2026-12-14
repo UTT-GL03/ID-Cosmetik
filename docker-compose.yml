@@ -38,9 +38,11 @@ services:
     entrypoint: ["/bin/sh", "-c"]
     volumes:
       - ./backend/by_type.json:/by_type.json
+      - ./backend/by_name.json:/by_name.json
     command:
       - |
         curl -X POST http://backend:5984/idcosmetik/_index -H "Content-Type: application/json" -d @/by_type.json -u '${COUCHDB_USER}:${COUCHDB_PASSWORD}'
+        curl -X POST http://backend:5984/idcosmetik/_index -H "Content-Type: application/json" -d @/by_name.json -u '${COUCHDB_USER}:${COUCHDB_PASSWORD}'
     depends_on:
       accessible_backend:
         condition: service_completed_successfully
