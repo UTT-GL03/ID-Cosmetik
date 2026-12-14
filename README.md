@@ -346,4 +346,47 @@ __Tab.12__: Effet de la pagination sur l'utilisation des ressources lors de la c
 
 __Tab.13__: Effet de la pagination sur la consommation énergétique de la consultation du catalogue.
 
+## Validation des contributions
+
+### Compression et mise en cache des ressources (v2.1.1)
+
+Le rapport GreenIT Analysis de la `v2.0.2` signalait deux bonnes pratiques non respectées : la mise en cache et la compression des ressources. Le serveur Web (*nginx*) servait en effet le code de l'application (273 ko de JavaScript et 87 ko de CSS) sans le compresser, et sans indiquer au navigateur combien de temps le conserver.
+
+Nous avons donc modifié la configuration de nginx (`settings/nginx.conf`) :
+
+- les fichiers texte (JavaScript, CSS, JSON, SVG) de plus de 1 ko sont compressés (`gzip`) ;
+- les fichiers produits par Vite, dont le nom contient une empreinte qui change à chaque construction, sont conservés un an par le navigateur (`Cache-Control: public, max-age=31536000, immutable`) ;
+- la page `index.html` doit être revalidée à chaque visite (`Cache-Control: no-cache`) : si elle n'a pas changé, le serveur répond `304 Not Modified` sans la renvoyer.
+
+Nous avons aussi supprimé la requête du catalogue lancée en double à l'ouverture de la page (cf. Tab.11). Elle était déclenchée par deux `useEffect`, dont l'un dépendait d'un paramètre d'URL (`section`) qui n'existe dans aucune de nos routes.
+
+Les mesures ci-dessous sont produites par l'intégration continue. Elles comparent la `v2.0.2` (cf. Tab.11 à 13) et la `v2.1.1` (exécution du 14/12/2026).
+
+| Étape du scénario | EcoIndex | GES (gCO2e) | Taille du DOM | Requêtes | Taille de la page (ko) |
+|---|:---:|:---:|:---:|:---:|:---:|
+| 1. Consulter le catalogue | ~~80 A 🟦~~<br>81 A 🟦 | ~~1,40~~<br>1,38 | 243 | ~~7~~<br>5 | ~~368~~<br>102 |
+| 2. Choisir et lire un produit | 89 A 🟦 | 1,22 | ~~53~~<br>61 | 3 | ~~4,3~~<br>5,8 |
+| 3. Retourner au catalogue | 82 A 🟦 | 1,36 | 243 | ~~4~~<br>2 | ~~6,2~~<br>3,1 |
+
+__Tab.14__: Effet de la compression et de la mise en cache sur l'impact du scénario « Consulter une fiche produit ». Première ligne de chaque cellule : `v2.0.2` ; seconde ligne : `v2.1.1`.
+
+La mise en cache est désormais respectée (100 % des ressources portent un en-tête de cache). La compression ne l'est qu'au chargement initial, où 99,1 % des ressources sont compressées. Aux étapes suivantes, elle tombe à 0 % : l'application étant monopage, ces étapes ne téléchargent plus que des données de CouchDB, qui ne les compresse pas. La page catalogue passe de 368 ko à 102 ko transférés (378 ko une fois décompressés). 
+
+|                 | cpu (s) | screen (s) | mem (B) | disk (B) | network (B) |
+|-----------------|---------|------------|---------|----------|-------------|
+| Navigateur      | <del>0,134</del><br/><ins>0,123</ins> | 17,4 | <del>1,28e+8</del><br/><ins>1,27e+8</ins> | 0,00 | <del>4,04e+5</del><br/><ins>1,15e+5</ins> |
+| Serveur Web     | <del>0,000178</del><br/><ins><mark>0,00291</mark></ins> | 0,00 | <del>6,2e+6</del><br/><ins>6,81e+6</ins> | 0,00 | <del><mark>3,93e+5</mark></del><br/><ins>1,10e+5</ins> |
+| Base de données | <del>0,0497</del><br/><ins>0,0427</ins> | 0,00 | <del>1,21e+8</del><br/><ins>1,20e+8</ins> | 0,00 | <del>1,03e+4</del><br/><ins>5,20e+3</ins> |
+
+__Tab.15__: Effet de la compression et de la mise en cache sur l'utilisation des ressources lors de la consultation du catalogue.
+
+Pour la consultation du catalogue (cf. Tab.15), cette évolution se traduit par :
+
+- une réduction de 72 % des données envoyées par le serveur Web (110 ko au lieu de 393 ko) et reçues par le navigateur ;
+- une division par deux des données envoyées par la base de données, grâce à la suppression de la requête en double ;
+- un temps de calcul du serveur Web multiplié par 16 : c'est le coût de la compression à la volée, refaite à chaque requête.
+
+La consommation réseau du serveur Web et du navigateur baisse de près des trois quarts (cf. Tab.16). Hors écran, la consommation est presque divisée par deux : de 6,8 à 3,6 mWh pour le catalogue (−48 %), et de 5,3 à 2,8 mWh pour une fiche produit (−46 %).
+
+La consommation totale, en revanche, ne baisse que de 4 % pour le catalogue (de 0,074 à 0,071 Wh), et d'environ 1,5 % pour les fiches produit et ingrédient (de 0,072 à 0,071 Wh). L'écran représente désormais 95 % de la consommation estimée. Cette part est d'ailleurs surestimée par nos scénarios, qui comportent 17 secondes d'attente fixe. Les autres écarts (temps de calcul du navigateur et de la base pour la fiche produit) sont du même ordre que la variabilité entre deux exécutions, et ne peuvent pas être attribués à cette évolution.
 
