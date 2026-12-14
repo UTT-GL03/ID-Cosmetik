@@ -386,7 +386,3 @@ Pour la consultation du catalogue (cf. Tab.15), cette évolution se traduit par 
 - une division par deux des données envoyées par la base de données, grâce à la suppression de la requête en double ;
 - un temps de calcul du serveur Web multiplié par 16 : c'est le coût de la compression à la volée, refaite à chaque requête.
 
-La consommation réseau du serveur Web et du navigateur baisse de près des trois quarts (cf. Tab.16). Hors écran, la consommation est presque divisée par deux : de 6,8 à 3,6 mWh pour le catalogue (−48 %), et de 5,3 à 2,8 mWh pour une fiche produit (−46 %).
-
-La consommation totale, en revanche, ne baisse que de 4 % pour le catalogue (de 0,074 à 0,071 Wh), et d'environ 1,5 % pour les fiches produit et ingrédient (de 0,072 à 0,071 Wh). L'écran représente désormais 95 % de la consommation estimée. Cette part est d'ailleurs surestimée par nos scénarios, qui comportent 17 secondes d'attente fixe. Les autres écarts (temps de calcul du navigateur et de la base pour la fiche produit) sont du même ordre que la variabilité entre deux exécutions, et ne peuvent pas être attribués à cette évolution.
-
