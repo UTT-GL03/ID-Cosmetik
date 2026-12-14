@@ -53,10 +53,6 @@ function Catalogue() {
       fetchElements(produits)
     }, [requestedBookmark])
 
-    useEffect(() => {
-      fetchElements([])
-    }, [section])
-
     const handleSearchSubmit = () => {
       const key = search.trim()
 
