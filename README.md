@@ -293,3 +293,57 @@ Pour le catalogue (cf. Tab.10a), en revanche, l'introduction de la base de donn�
 - les 3 000 ingrédients sont chargés uniquement pour permettre une éventuelle recherche par ingrédient.
 
 Pour réduire cette consommation, nous devons maintenant faire filtrer les données par le serveur, afin que la page catalogue ne charge que les données qu'elle affiche réellement.
+
+### Limitation du nombre d'éléments affichés
+
+Lorsque quelqu'un souhaite comparer différents produits sur l'impact sur la santé et/ou l'environnement sans application, la personne se renseigne d'abord sur un produit en regardant le nom du produit et les ingrédients puis regarde le second produit. En version numérique, la façon de rechercher ne change pas, les utilisateur.rices pourront cependant consulter les derniers produits ajoutés dans le catalogue. En effet, d'après leurs usages ils n'ont donc pas besoin de voir directement tous les produits du catalogue. A partir de ce constat nous souhaitons : 
+
+- donner accès aux n derniers produits ajoutés (par exemple 24).
+
+Ce filtre nécessite d'indexer préalablement les articles en fonction de leur date et heure de publication en ligne.
+
+<img width="1881" height="820" alt="image" src="https://github.com/user-attachments/assets/e51c545c-b211-46e2-ab9d-cc33275777d6" />
+Fig.4: Chargement progressif des produits (copie d'écran).
+
+
+- seuls les champs affichés sur les cartes sont renvoyés (`fields` : `nom`, `score`, `marque`, `id`…) ;
+- le nombre de résultats est limité à 24 par page (`limit`), la page suivante étant obtenue grâce au marqueur renvoyé par CouchDB (`bookmark`) ;
+- le tri est fait par la base, grâce à un index (`backend/by_type.json`), créé automatiquement par `docker compose` ;
+- le bouton « Suivant » disparaît sur la dernière page, pour ne pas demander une page vide.
+
+Les mesures ci-dessous sont produites par l'intégration continue. Elles comparent la `v2.0.0` (exécution du 07/12/2026) et la `v2.0.2` (exécution du 14/12/2026).
+
+| Étape du scénario | EcoIndex | GES (gCO2e) | Taille du DOM | Requêtes | Taille de la page (ko) |
+|---|:---:|:---:|:---:|:---:|:---:|
+| 1. Consulter le catalogue | ~~32 E 🟥~~<br>80 A 🟦 | ~~2,36~~<br>1,40 | ~~18 025~~<br>243 | ~~4~~<br>7 | ~~3 650~~<br>368 |
+| 2. Choisir et lire un produit | ~~88 A 🟦~~<br>89 A 🟦 | ~~1,24~~<br>1,22 | ~~69~~<br>53 | ~~3~~<br>3 | ~~7,7~~<br>4,3 |
+| 3. Retourner au catalogue | ~~33 E 🟥~~<br>82 A 🟦 | ~~2,34~~<br>1,36 | ~~18 025~~<br>243 | ~~1~~<br>4 | ~~3 289~~<br>6,2 |
+
+__Tab.11__: Effet de la pagination sur l'impact du scénario « Consulter une fiche produit ». Première ligne de chaque cellule : `v2.0.0` (chargement de toute la base) ; seconde ligne : `v2.0.2` (pagination).
+
+Le catalogue passe de la classe E à la classe A (cf. Tab.11) : la page est 10 fois moins lourde (368 ko au lieu de 3,6 Mo) et compte 74 fois moins d'éléments (243 au lieu de 18 025). Les écarts sur l'étape 2 ne viennent pas de la pagination : l'échantillon est régénéré aléatoirement à chaque exécution, et le produit consulté n'a donc pas le même nombre d'ingrédients.
+
+Le nombre de requêtes augmente en revanche (7 au lieu de 4 au chargement, 4 au lieu de 1 au retour), pour deux raisons :
+
+- le site (port 80) et la base (port 5984) n'ont pas la même origine : avant chaque `POST`, le navigateur envoie donc une requête de vérification CORS (`OPTIONS`) ;
+- la requête du catalogue est lancée deux fois à l'ouverture de la page.
+
+Ces requêtes supplémentaires sont très légères (6,2 ko en tout au retour au catalogue, contre 3,3 Mo auparavant).
+
+|                 | cpu (s) | screen (s) | mem (B) | disk (B) | network (B) |
+|-----------------|---------|------------|---------|----------|-------------|
+| Navigateur      | <del>8,61</del><br/><ins>0,134</ins> | <del>47,5</del><br/><ins>17,4</ins> | <del>2,34e+8</del><br/><ins>1,28e+8</ins> | 0,00 | <del>4,34e+6</del><br/><ins>4,04e+5</ins> |
+| Serveur Web     | <del>0,000240</del><br/><ins>0,000178</ins> | 0,00 | 6,2e+6 | 0,00 | 3,93e+5 |
+| Base de données | <del>0,285</del><br/><ins>0,0497</ins> | 0,00 | <del>1,12e+8</del><br/><ins>1,21e+8</ins> | 0,00 | <del>3,94e+6</del><br/><ins>1,03e+4</ins> |
+
+__Tab.12__: Effet de la pagination sur l'utilisation des ressources lors de la consultation du catalogue.
+
+| (a)             | cpu (Wh) | mem (Wh) | disk (Wh) | network (Wh) | screen (Wh) | total (Wh) |
+|-----------------|----------|----------|-----------|--------------|-------------|------------|
+| Navigateur      | <del><mark>0,11</mark></del><br/>0,0017 | <del>0,00023</del><br/>0,000048 | 0,0 | <del>0,022</del><br/>0,0021 | <del><mark>0,18</mark></del><br/><mark>0,068</mark> | <del>0,31</del><br/>0,071 |
+| Serveur Web     | <del>0,0000042</del><br/>0,0000031 | <del>0,0000083</del><br/>0,0000032 | 0,0 | 0,0020 | 0,0 | 0,0020 |
+| Base de données | <del>0,0050</del><br/>0,00087 | <del>0,00015</del><br/>0,000062 | 0,0 | <del><mark>0,020</mark></del><br/>0,000053 | 0,0 | <del>0,025</del><br/>0,00099 |
+
+__Tab.13__: Effet de la pagination sur la consommation énergétique de la consultation du catalogue.
+
+
